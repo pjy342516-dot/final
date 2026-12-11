@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>K-뷰티 커머스 통합 대시보드</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { background-color: #f4f5f7; color: #252423; padding: 16px; }
+    .dashboard-container { max-width: 1440px; margin: 0 auto; background: #ffffff; border: 1px solid #d2d0ce; border-radius: 6px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    
+    /* Header & Slicers */
+    .top-section { display: grid; grid-template-columns: 1.1fr 1.2fr 1.5fr; gap: 16px; align-items: stretch; margin-bottom: 16px; }
+    .title-area { display: flex; flex-direction: column; justify-content: center; padding: 8px 4px; }
+    .title-area h1 { font-size: 26px; font-weight: 800; color: #1b1a19; letter-spacing: -0.5px; margin-bottom: 8px; }
+    .filter-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: #605e5c; }
+    .reset-btn { background: #252423; color: #fff; border: none; border-radius: 4px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+    .reset-btn:hover { background: #d1434b; }
+    .active-tag { background: #fde7e9; color: #a80000; padding: 3px 8px; border-radius: 12px; font-weight: 600; }
+
+    .slicer-card { border: 1px solid #8a8886; border-radius: 8px; overflow: hidden; background: #fff; display: flex; flex-direction: column; }
+    .slicer-header { background-color: #d1434b; color: #ffffff; text-align: center; font-weight: 700; font-size: 15px; padding: 6px 0; }
+    .slicer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px; flex: 1; align-content: center; }
+    .slicer-btn { background: #ffffff; border: 1px solid #c8c6c4; border-radius: 3px; padding: 8px 6px; font-size: 12px; font-weight: 600; color: #323130; cursor: pointer; text-align: center; transition: all 0.15s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .slicer-btn:hover { border-color: #d1434b; background: #faf9f8; }
+    .slicer-btn.active { background: #d1434b; color: #ffffff; border-color: #d1434b; }
+
+    /* KPI Row */
+    .kpi-section { display: grid; grid-template-columns: 1fr 1.6fr 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+    .kpi-box { border: 1px solid #8a8886; border-radius: 8px; padding: 10px; background: #fff; }
+    .kpi-inner { border: 1px solid #edebe9; border-radius: 4px; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 12px 8px; text-align: center; }
+    .kpi-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; height: 100%; }
+    .kpi-label { font-size: 13px; color: #605e5c; font-weight: 600; margin-bottom: 6px; }
+    .kpi-value { font-size: 30px; font-weight: 800; color: #252423; letter-spacing: -0.5px; }
+    .kpi-sub { font-size: 11px; color: #8a8886; margin-top: 4px; }
+
+    /* Charts Grid */
+    .mid-section { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-bottom: 18px; }
+    .bottom-section { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 16px; }
+    .chart-card { border: 1px solid #edebe9; border-radius: 6px; padding: 14px; background: #fff; display: flex; flex-direction: column; }
+    .chart-title { font-size: 15px; font-weight: 700; color: #252423; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .chart-hint { font-size: 11px; font-weight: 400; color: #8a8886; }
+    .chart-wrapper { position: relative; height: 220px; width: 100%; margin-top: 6px; }
+
+    /* Table */
+    .table-wrapper { margin-top: 8px; overflow-x: auto; max-height: 225px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: right; padding: 7px 8px; border-bottom: 2px solid #118dff; color: #252423; font-weight: 700; background: #fff; position: sticky; top: 0; }
+    th:first-child, td:first-child { text-align: left; }
+    td { text-align: right; padding: 7px 8px; border-bottom: 1px solid #edebe9; cursor: pointer; }
+    tbody tr:nth-child(even) { background-color: #f8f9fa; }
+    tbody tr:hover { background-color: #e1dfdd; }
+    tbody tr.selected-row { background-color: #deecf9 !important; font-weight: 700; }
+    tfoot td { font-weight: 800; border-top: 2px solid #118dff; border-bottom: none; background: #faf9f8; position: sticky; bottom: 0; cursor: default; }
+
+    @media (max-width: 1024px) {
+      .top-section, .kpi-section, .mid-section, .bottom-section { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="dashboard-container">
+    <!-- Top Header & Slicers -->
+    <div class="top-section">
+      <div class="title-area">
+        <h1>K-뷰티 커머스 통합 대시보드</h1>
+        <div class="filter-status" id="filterStatus">
+          <span>차트 항목이나 상단 버튼을 클릭해 교차 필터링하세요.</span>
+        </div>
+      </div>
+
+      <div class="slicer-card">
+        <div class="slicer-header">주문월</div>
+        <div class="slicer-grid" id="monthSlicer"></div>
+      </div>
+
+      <div class="slicer-card">
+        <div class="slicer-header">판매채널</div>
+        <div class="slicer-grid" id="channelSlicer"></div>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-section">
+      <div class="kpi-box">
+        <div class="kpi-inner">
+          <div class="kpi-label">총 실매출액</div>
+          <div class="kpi-value" id="kpiRevShort">-</div>
+          <div class="kpi-sub" id="kpiRevExact">-</div>
+        </div>
+      </div>
+
+      <div class="kpi-box">
+        <div class="kpi-pair">
+          <div class="kpi-inner">
+            <div class="kpi-label">합계 실매출액(원)</div>
+            <div class="kpi-value" id="kpiRevPair">-</div>
+            <div class="kpi-sub" id="kpiDiscSub">-</div>
+          </div>
+          <div class="kpi-inner">
+            <div class="kpi-label">합계 영업이익(원)</div>
+            <div class="kpi-value" id="kpiProfPair">-</div>
+            <div class="kpi-sub" id="kpiMarginSub">-</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-box">
+        <div class="kpi-inner">
+          <div class="kpi-label">총 주문건수</div>
+          <div class="kpi-value" id="kpiOrders">-</div>
+          <div class="kpi-sub" id="kpiQtySub">-</div>
+        </div>
+      </div>
+
+      <div class="kpi-box">
+        <div class="kpi-inner">
+          <div class="kpi-label">평균 리뷰평점</div>
+          <div class="kpi-value" id="kpiRating">-</div>
+          <div class="kpi-sub">5.0점 만점 기준</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Middle Charts -->
+    <div class="mid-section">
+      <div class="chart-card">
+        <div class="chart-title">
+          <span>판매채널별 실매출액 vs 영업이익</span>
+          <span class="chart-hint">막대 클릭 시 채널 필터 적용</span>
+        </div>
+        <div class="chart-wrapper"><canvas id="channelChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">
+          <span>카테고리별 실매출액 비중</span>
+          <span class="chart-hint">영역 클릭 시 카테고리 필터 적용</span>
+        </div>
+        <div class="chart-wrapper"><canvas id="categoryChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Bottom Charts & Table -->
+    <div class="bottom-section">
+      <div class="chart-card">
+        <div class="chart-title">
+          <span>월별 매출 추이</span>
+          <span class="chart-hint">포인트 클릭 시 월 필터 적용</span>
+        </div>
+        <div class="chart-wrapper"><canvas id="monthChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">
+          <span>연령대-마케팅유입경로 분석</span>
+          <span class="chart-hint">막대 클릭 시 연령대/유입경로 필터</span>
+        </div>
+        <div class="chart-wrapper"><canvas id="ageMarketingChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">
+          <span>카테고리별 상세 성과</span>
+          <span class="chart-hint">행 클릭 시 필터</span>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>카테고리</th>
+                <th>판매수량</th>
+                <th>실매출액(원)</th>
+                <th>영업이익(원)</th>
+              </tr>
+            </thead>
+            <tbody id="summaryTableBody"></tbody>
+            <tfoot id="summaryTableFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const RAW_PAYLOAD = {"maps":{"주문월":["07월","08월","09월","10월","11월"],"권역":["수도권(서울/경기/인천)","영남권(부산/대구/울산)","충청권(대전/세종)","호남권(광주/전주)"],"판매채널":["올리브영 온·오프라인","쿠팡 로켓배송","무신사 뷰티","자사몰(웹/앱)","네이버 스마트스토어"],"마케팅유입경로":["자사몰 푸시알림","인스타그램 릴스/광고","유튜브 뷰티 크리에이터","지인추천/리뷰","네이버 검색광고"],"카테고리":["기획세트","선케어/베이스","스킨케어","헤어/바디"],"고객연령대":["20대 초반(대학생)","30대","20대 후반(사회초년생)","40대 이상"],"회원등급":["일반회원","신규회원","VIP회원"],"구매구분":["재구매","첫구매"]},"rows":[[0,0,0,0,0,0,0,0,1,8100,45900,18300,5.0],[0,0,0,1,1,1,1,1,2,2200,41800,20200,4.4],[0,1,1,1,1,0,1,1,1,3300,18700,9700,5.0],[0,2,2,2,1,2,1,1,2,3500,66500,32530,4.1],[0,0,0,0,2,0,1,1,1,0,32000,15460,5.0],[0,2,3,1,1,3,1,1,1,3500,31500,19560,4.6],[0,3,0,2,1,2,0,0,2,0,70000,32600,4.4],[0,0,0,2,1,2,0,0,1,3500,31500,13570,4.2],[0,0,3,3,3,1,1,1,2,5700,32300,20330,4.1],[0,0,4,3,0,0,0,1,2,0,108000,66520,4.2],[0,1,1,0,2,2,2,1,3,0,96000,53100,4.4],[0,0,2,4,1,2,0,1,3,6600,59400,30110,4.6],[0,0,2,0,2,0,0,0,3,8400,75600,36490,4.8],[0,0,1,3,1,1,1,1,1,3300,18700,9700,5.0],[0,0,0,3,1,1,0,0,2,0,44000,21920,4.0],[0,1,3,1,2,0,2,0,2,5600,50400,31890,4.1],[0,1,2,3,2,0,2,0,2,3000,27000,13740,4.5],[0,3,3,1,0,0,0,1,2,0,36000,24920,5.0],[0,2,3,3,1,2,1,1,4,0,88000,60560,4.6],[0,2,2,0,2,0,1,1,1,3200,28800,14120,4.3],[0,3,3,1,1,0,2,0,3,0,105000,68850,4.2],[0,0,3,1,3,0,1,1,1,0,19000,12930,4.7],[0,0,1,3,3,0,0,0,2,1900,36100,19680,3.8],[0,0,0,2,2,2,1,1,1,3200,28800,12960,4.5],[0,2,2,1,3,0,0,0,2,2400,45600,23390,4.3],[0,0,2,2,1,2,1,1,1,2200,19800,10040,4.3],[0,1,3,3,1,2,0,0,1,3500,31500,19560,3.8],[0,1,2,3,3,0,0,0,1,2400,21600,10710,4.2],[0,1,1,1,2,1,1,1,1,1600,30400,16340,4.0],[0,2,2,2,1,2,1,1,1,5200,29800,13440,3.2],[0,0,1,2,1,0,0,0,4,0,140000,75000,3.6],[0,1,3,1,3,2,2,1,1,2800,16200,10210,4.0],[0,0,2,4,3,0,0,1,3,7200,64800,32140,4.9],[0,1,0,3,1,2,1,1,1,0,35000,16300,4.6],[0,1,3,2,1,2,2,0,1,0,22000,15140,4.1],[0,2,2,4,3,2,0,1,2,3800,34200,17040,5.0],[0,1,4,1,2,3,1,1,1,3200,28800,17570,4.6],[0,1,0,2,1,0,2,1,1,0,35000,16300,4.3],[0,0,0,2,3,2,0,0,1,1900,17100,7840,4.3],[0,0,0,2,1,2,1,1,1,3500,31500,13570,3.4],[0,2,2,1,0,2,1,1,1,5400,48600,22350,3.7],[0,0,1,3,2,1,0,1,1,3200,28800,14980,4.4],[0,3,2,3,1,2,1,1,2,0,70000,35400,3.4],[0,3,1,0,0,2,0,0,2,0,108000,56800,4.5],[0,0,3,2,1,1,2,1,1,2200,19800,13010,5.0],[0,0,1,0,1,0,1,1,2,6600,37400,19390,4.9],[0,0,3,1,1,2,1,1,2,3500,66500,42500,5.0],[0,0,4,4,1,2,0,0,4,7000,133000,81020,4.5],[0,0,3,1,0,3,2,0,1,5400,48600,29640,4.8],[0,0,3,2,3,2,2,1,1,2400,21600,13950,4.8],[0,1,3,2,1,0,0,0,1,0,22000,15140,3.6],[0,2,3,4,3,3,0,1,3,0,72000,48840,4.1],[0,0,2,2,2,0,1,1,2,3200,60800,30860,4.7],[0,3,0,2,1,1,0,1,4,0,140000,65200,4.6],[0,0,1,3,3,2,0,0,3,0,72000,40200,3.8],[0,1,2,3,2,1,1,1,1,2200,12800,6300,4.3],[0,0,0,3,1,2,2,0,3,0,105000,48900,4.3],[0,2,2,2,1,0,1,1,1,0,22000,11840,5.0],[0,1,2,3,1,2,2,0,3,3300,62700,32810,3.8],[0,0,2,2,0,2,0,0,2,10800,97200,44700,4.5],[0,3,3,2,0,1,1,1,2,10800,97200,59280,4.5],[0,1,1,2,2,0,0,0,2,5600,50400,25840,4.2],[0,0,0,2,1,2,1,1,1,1800,33200,14900,4.0],[0,2,0,1,1,1,0,0,1,0,35000,16300,4.8],[0,0,3,3,3,2,1,1,1,2400,21600,13950,4.7],[0,0,3,2,1,1,1,1,1,0,22000,15140,4.2],[0,0,3,1,3,2,0,0,1,2400,21600,13950,4.7],[0,3,4,2,1,2,0,0,3,10500,94500,55830,3.8],[0,1,4,1,1,0,1,1,1,1800,33200,20210,4.8],[0,0,1,2,1,0,2,0,2,2200,41800,23130,4.1],[0,2,0,4,3,2,0,0,3,10800,61200,26740,5.0],[0,0,3,2,3,0,0,1,4,0,96000,65120,4.5],[0,1,3,1,2,3,1,1,2,0,64000,43080,4.6],[0,1,0,4,0,2,0,0,1,2700,51300,22510,4.9],[0,0,3,2,1,2,1,1,1,1100,20900,14070,4.4],[0,0,3,4,2,0,1,1,1,0,28000,18660,4.1],[0,0,4,1,1,3,0,1,3,0,66000,43440,4.9],[0,2,3,0,1,0,1,1,1,1800,33200,21200,5.0],[0,0,0,2,3,1,0,0,1,1200,22800,10780,4.9],[0,3,2,1,3,0,0,1,2,1900,36100,18600,4.3],[0,1,0,4,3,0,0,0,3,10800,61200,26740,4.1],[0,0,4,0,2,0,1,1,1,4800,27200,16070,3.5],[0,0,1,3,1,0,2,0,1,1100,20900,11560,4.3],[0,1,3,2,1,0,0,0,1,2200,19800,13010,4.3],[0,0,0,3,1,1,0,1,1,2200,19800,9240,4.7],[0,2,3,3,2,0,1,1,1,0,28000,18660,5.0],[1,0,4,4,1,1,0,1,2,7000,63000,37220,5.0],[1,1,0,4,1,2,0,0,2,10500,59500,24410,4.5],[1,1,2,4,1,1,1,1,2,0,44000,23680,3.5],[1,0,3,1,1,3,2,0,2,0,70000,45900,4.9],[1,0,2,1,1,0,0,1,3,0,105000,53100,4.3],[1,0,3,1,1,2,2,0,2,2200,41800,28150,4.3],[1,0,4,1,0,2,0,1,3,8100,153900,92170,4.2],[1,0,3,2,2,0,0,0,2,5600,50400,31890,4.3],[1,0,2,2,1,3,1,1,1,1100,20900,10940,4.1],[1,0,0,4,2,2,0,1,1,0,32000,15460,4.7],[1,1,1,2,2,0,1,1,3,9600,86400,44940,4.4],[1,2,2,0,1,2,0,0,1,3500,31500,14830,3.8],[1,0,3,1,2,0,2,0,3,2200,42800,28920,4.2],[1,2,3,3,1,3,0,1,2,0,70000,45900,5.0],[1,1,4,1,2,2,0,0,3,9600,86400,52720,4.4],[1,2,0,3,1,0,2,0,1,3500,31500,13570,3.6],[1,0,0,1,0,0,0,1,1,0,54000,24620,4.7],[1,3,2,0,0,2,1,1,1,0,54000,26780,4.5],[1,0,4,2,1,0,1,1,2,3500,66500,40510,4.0],[1,1,2,0,0,2,0,0,1,1800,16200,8280,3.9],[1,0,1,1,0,2,1,1,1,2700,51300,26100,4.2],[1,0,3,4,1,2,0,0,1,0,35000,22950,5.0],[1,0,0,1,1,2,0,1,1,1100,20900,10100,4.3],[1,3,4,3,2,2,1,1,2,2800,53200,33010,4.5],[1,1,2,1,2,0,1,1,3,4500,40500,20610,4.9],[1,0,2,3,1,2,1,1,1,0,35000,17700,4.1],[1,0,1,4,0,1,0,0,2,5400,102600,52210,4.3],[1,1,1,0,0,1,2,0,3,0,162000,85200,3.3],[1,1,2,1,1,2,0,0,1,1800,33200,16220,3.9],[1,1,3,2,2,1,0,1,1,0,28000,18660,5.0],[1,3,2,4,3,3,2,1,1,1000,18000,9260,4.5],[1,3,0,0,2,0,2,0,3,2200,42800,20780,5.0],[1,0,3,2,3,1,0,0,2,0,48000,32560,4.5],[1,1,2,4,2,0,1,1,1,1500,13500,6870,4.6],[1,0,2,2,1,1,1,1,3,9900,56100,27400,4.9],[1,0,3,2,1,3,0,0,1,1100,20900,14070,4.7],[1,0,0,1,1,3,1,1,3,3300,62700,30310,4.7],[1,2,0,3,2,1,1,1,3,14400,81600,35150,4.8],[1,0,3,1,2,1,0,1,2,1500,28500,19240,3.9],[1,3,4,1,3,2,0,0,1,1000,18000,11420,5.0],[1,0,0,1,1,0,0,1,1,1800,33200,14900,4.4],[1,3,1,2,1,2,1,1,1,3500,31500,15780,4.2],[1,2,0,2,1,0,1,1,1,1100,20900,10100,5.0],[1,0,1,1,2,1,1,1,2,3000,27000,14550,3.7],[1,0,2,1,3,2,1,1,1,0,24000,12680,4.6],[1,1,4,4,3,0,2,1,1,0,24000,15560,4.1],[1,0,2,0,3,1,2,0,1,0,24000,12680,4.5],[1,0,2,2,1,2,0,0,3,6600,59400,30110,4.3],[1,2,4,1,3,2,0,1,1,2800,16200,9730,3.6],[1,0,4,4,1,1,2,1,1,1100,20900,13450,4.2],[1,0,4,4,3,1,0,1,4,0,76000,49440,4.4],[1,1,4,1,2,2,0,0,1,2800,25200,15190,4.8],[1,0,0,1,1,2,0,1,3,5200,99800,44840,3.0],[1,0,3,2,1,1,2,0,1,1100,20900,14070,3.7],[1,0,1,2,1,2,0,0,4,0,140000,75000,3.9],[1,0,3,3,2,2,1,1,1,1400,26600,17300,4.7],[1,1,0,3,2,2,2,1,1,1400,26600,12250,5.0],[1,0,3,0,1,0,0,1,2,0,44000,30280,4.4],[1,0,3,2,1,3,1,1,1,1800,33200,21200,4.8],[1,1,3,1,1,2,2,1,3,0,105000,68850,5.0],[1,1,3,0,1,2,2,0,3,3300,62700,42220,5.0],[1,0,2,2,3,2,1,1,1,0,24000,12680,4.9],[1,0,3,1,1,0,0,0,1,2200,19800,13010,4.1],[1,1,0,3,3,2,1,1,1,0,24000,11720,4.2],[1,1,2,3,2,2,0,1,1,1400,26600,13310,4.3],[1,1,0,1,2,0,0,1,2,2800,53200,24500,5.0],[1,0,3,1,2,0,2,0,2,0,56000,37320,4.9],[1,1,3,2,3,2,0,0,1,0,19000,12930,4.8],[1,3,1,0,1,3,1,1,1,0,35000,18750,3.7],[1,0,3,2,1,0,2,1,2,10500,59500,35720,4.3],[1,0,4,0,1,1,1,1,3,6600,59400,37240,4.6],[1,0,0,1,1,2,1,1,3,3300,62700,30310,4.5],[1,1,3,3,2,3,1,1,2,5600,50400,31890,5.0],[1,0,1,4,2,3,1,1,1,0,32000,17700,5.0],[1,2,2,1,0,0,2,0,3,0,162000,80340,4.5],[1,2,1,0,1,1,0,0,1,2200,19800,10630,4.4],[1,2,3,4,1,1,0,0,1,0,35000,22950,3.8],[1,1,2,1,3,2,1,1,4,3800,72200,37200,4.7],[1,2,0,4,1,3,2,1,1,1800,33200,14900,4.3],[2,0,3,0,2,1,0,1,1,0,32000,21540,4.2],[2,1,0,3,0,0,0,1,4,3600,68400,33350,5.0],[2,1,2,2,1,0,2,1,1,0,35000,17700,4.2],[2,0,2,1,1,0,2,0,3,10500,94500,44490,4.2],[2,0,3,2,3,0,0,1,1,1000,18000,11960,4.6],[2,0,2,1,2,0,0,1,3,12600,71400,33050,5.0],[2,0,0,3,1,2,1,1,3,10500,94500,40710,4.6],[2,0,3,4,3,3,1,1,2,3800,34200,22170,4.1],[2,0,4,2,1,0,1,1,1,0,22000,14480,5.0],[2,2,0,0,1,2,0,0,1,0,22000,10960,4.8],[2,1,0,1,2,0,1,1,4,0,128000,61840,3.9],[2,2,2,2,2,3,0,1,1,0,28000,14460,4.9],[2,2,2,3,2,0,0,0,1,0,32000,16740,3.6],[2,1,0,3,2,0,0,0,1,1400,26600,12250,4.8],[2,3,4,2,2,0,1,1,1,1500,13500,8490,4.1],[2,0,1,4,1,2,0,0,1,1800,33200,17220,4.0],[2,2,0,4,1,0,0,0,1,1800,33200,14900,4.3],[2,2,1,3,1,2,0,0,1,0,35000,18750,4.5],[2,0,3,1,1,1,0,1,1,3500,31500,19560,4.3],[2,0,3,0,1,1,0,1,1,3500,31500,19560,3.9],[2,0,1,1,3,3,0,1,1,2800,16200,8270,4.3],[2,0,4,2,1,0,0,1,3,6600,59400,37240,4.1],[2,0,2,3,2,1,1,1,1,4800,27200,12800,4.3],[2,1,0,4,2,0,0,0,2,0,64000,30920,4.4],[2,3,3,1,1,2,0,1,1,1100,20900,14070,3.4],[2,1,0,1,1,0,0,1,1,0,35000,16300,4.4],[2,2,4,0,2,1,1,1,2,3000,27000,16980,5.0],[2,2,3,4,1,0,0,0,1,0,22000,15140,4.4],[2,0,3,3,1,2,0,0,2,3500,66500,42500,4.9],[2,0,0,4,2,3,0,1,1,1500,13500,6330,5.0],[2,2,3,2,2,1,2,1,1,4200,23800,14590,3.8],[2,2,4,1,2,1,2,0,2,6400,57600,35140,4.7],[2,3,3,3,2,1,2,0,1,1500,13500,8900,4.3],[2,1,3,3,2,1,1,1,4,0,60000,41400,4.4],[2,0,0,0,1,2,0,0,2,3500,66500,29870,5.0],[2,1,0,4,2,0,0,1,1,1600,30400,14210,4.5],[2,2,1,3,3,0,0,0,2,0,48000,26800,4.7],[2,1,0,1,2,2,1,1,1,800,14200,6880,4.7],[2,0,3,1,3,1,0,0,1,2800,16200,10210,4.9],[2,1,2,3,2,2,0,0,1,1600,30400,15430,4.2],[2,2,2,0,2,0,0,0,3,8400,75600,36490,4.8],[2,0,3,1,1,2,1,1,2,2200,41800,28150,4.7],[2,1,3,1,2,0,1,1,1,0,15000,10350,4.4],[2,0,1,4,1,2,0,0,2,7000,63000,31550,4.1],[2,0,3,4,3,1,2,1,1,0,19000,12930,4.4],[2,2,3,2,2,3,0,1,2,5600,50400,31890,4.7],[2,0,1,2,0,0,2,1,3,5400,48600,26310,4.7],[2,3,0,3,2,3,2,1,1,3200,28800,12960,4.6],[2,0,1,1,1,0,1,1,1,0,35000,18750,3.3],[2,0,0,0,1,3,1,1,2,3500,66500,29870,4.5],[2,0,0,4,2,2,0,0,1,1400,26600,12250,5.0],[2,3,0,2,2,3,0,1,1,0,32000,15460,4.0],[2,2,2,1,2,1,2,0,1,1600,30400,15430,4.1],[2,0,4,0,2,1,0,0,3,4800,91200,57230,5.0],[2,1,3,2,2,2,1,1,3,0,96000,64620,4.7],[2,1,2,4,0,2,0,0,1,1800,16200,8280,3.8],[2,2,0,2,3,2,1,1,3,0,72000,35160,5.0],[2,3,0,0,3,0,2,1,4,7600,68400,31350,4.8],[2,3,3,1,1,0,0,0,1,0,35000,22950,3.5],[2,2,3,4,2,2,2,0,1,0,32000,21540,4.4],[2,1,4,0,2,1,0,1,2,3200,60800,38150,4.6],[2,1,0,3,3,0,1,1,1,1200,22800,10780,4.8],[2,1,2,3,2,0,1,1,2,1500,28500,14970,3.5],[2,2,4,2,0,0,0,0,1,900,17100,11070,4.5],[2,3,1,0,2,2,1,1,1,1400,26600,14110,5.0],[2,2,4,2,0,3,0,0,1,2700,51300,30720,5.0],[2,1,1,1,1,0,0,0,2,0,70000,37500,4.1],[2,0,3,1,2,0,0,1,1,3200,28800,18440,4.8],[2,0,0,2,1,2,0,0,3,0,66000,32880,4.3],[2,1,0,1,2,2,1,1,1,2200,12800,5780,4.7],[2,1,3,4,1,0,1,1,1,1100,20900,14070,4.4],[2,2,3,1,1,3,2,0,2,4400,39600,26010,3.7],[2,1,2,2,2,0,1,1,1,2800,25200,12160,4.7],[2,0,0,2,2,1,1,1,1,0,15000,7500,4.9],[2,3,3,1,2,2,0,0,1,0,28000,18660,4.5],[2,3,4,2,2,0,1,1,2,0,64000,41160,4.7],[2,0,4,2,1,0,0,1,1,0,35000,21900,3.9],[2,0,3,3,2,0,1,1,1,0,28000,18660,3.9],[2,0,3,1,1,2,0,0,4,0,140000,91800,4.9],[2,0,2,2,2,0,0,0,1,4200,23800,11020,4.0],[2,0,0,3,1,2,0,0,2,0,44000,21920,4.2],[2,2,0,3,1,0,2,0,1,0,22000,10960,3.1],[2,0,2,4,1,0,0,0,1,5200,29800,13440,4.7],[2,1,0,3,2,0,1,1,1,1400,26600,12250,4.0],[2,0,0,1,1,0,0,0,2,2200,41800,20200,5.0],[2,0,2,1,2,3,0,1,3,2200,42800,22500,3.8],[2,0,3,1,2,1,1,1,1,800,14200,9570,3.7],[3,0,4,2,2,3,0,1,1,2800,25200,15190,4.8],[3,2,2,2,1,0,0,0,1,1100,20900,10940,4.3],[3,0,0,3,0,1,0,1,1,2700,51300,22510,4.5],[3,3,4,4,2,0,1,1,1,0,15000,9900,4.8],[3,0,4,1,0,0,0,1,2,1800,34200,22150,3.7],[3,1,3,0,2,0,2,1,1,0,28000,18660,3.9],[3,2,0,1,2,2,0,0,1,0,32000,15460,4.2],[3,0,3,3,0,2,0,0,3,5400,48600,32140,4.7],[3,1,1,4,2,1,1,1,2,2800,53200,28220,4.4],[3,0,0,4,2,1,0,0,1,1600,30400,14210,4.0],[3,2,3,2,2,2,1,1,1,0,32000,21540,4.5],[3,0,3,1,1,1,1,1,1,1100,20900,14070,4.1],[3,0,3,1,2,0,1,1,1,3200,28800,18440,3.7],[3,0,3,2,2,0,0,0,4,19200,108800,67540,4.6],[3,1,0,1,2,0,0,1,3,2200,42800,20780,4.3],[3,0,3,0,2,3,0,0,1,0,28000,18660,4.6],[3,0,3,1,2,2,1,1,1,800,14200,9570,3.6],[3,3,0,3,3,1,2,0,1,1900,17100,7840,3.9],[3,2,3,0,2,1,0,0,1,2800,25200,15940,5.0],[3,0,0,4,3,0,0,0,2,1900,36100,17160,4.0],[3,0,3,1,0,1,0,0,2,16200,91800,54050,4.7],[3,1,3,3,0,0,1,1,3,0,54000,37380,4.7],[3,0,0,2,2,1,1,1,2,0,56000,26680,5.0],[3,2,4,4,0,0,2,0,2,5400,102600,61440,4.7],[3,1,4,1,2,3,2,0,2,0,56000,35640,4.5],[3,0,4,1,2,2,0,0,3,6800,38200,23310,3.9],[3,0,3,2,0,2,2,0,1,1800,16200,10710,4.6],[3,2,3,1,0,0,0,0,2,1800,34200,23170,4.3],[3,2,0,1,3,2,2,0,1,2400,21600,9850,4.5],[3,0,1,3,2,3,2,1,2,1500,28500,15820,4.3],[3,0,0,4,0,0,1,1,3,8100,153900,67540,4.3],[3,0,2,2,2,0,0,0,1,1400,26600,13310,4.2],[3,0,3,3,2,0,2,1,1,4200,23800,14590,4.7],[3,0,4,0,2,2,0,1,2,5600,50400,30380,5.0],[3,2,2,4,2,2,0,1,1,800,14200,7440,4.4],[3,0,2,4,2,0,0,1,3,8400,75600,36490,4.4],[3,2,3,2,2,0,0,1,2,0,64000,43080,4.7],[3,3,2,1,2,1,1,1,1,2800,25200,12160,4.6],[3,1,2,2,2,2,1,1,3,2200,42800,22500,5.0],[3,1,0,4,0,2,0,0,2,0,108000,49240,5.0],[3,0,4,4,1,1,0,0,4,0,88000,57920,4.8],[3,1,0,0,0,3,0,0,1,5400,48600,20410,4.4],[3,0,3,1,2,1,0,0,2,1500,28500,19240,4.4],[3,0,3,2,2,2,0,1,2,3200,60800,39980,4.0],[3,1,4,4,1,0,2,0,2,3500,66500,40510,5.0],[3,1,3,4,1,1,0,0,1,3500,31500,19560,4.0],[3,2,0,1,0,0,0,1,2,0,36000,18080,4.5],[3,1,0,4,2,3,0,0,2,2800,53200,24500,5.0],[3,1,1,3,2,2,1,1,2,8400,47600,23460,4.2],[3,0,0,3,2,3,0,0,1,1600,30400,14210,4.1],[3,2,4,1,2,1,0,1,1,2200,12800,7830,4.4],[3,1,3,4,3,2,0,0,3,0,57000,38790,4.8],[3,0,3,4,2,0,1,1,2,3000,27000,17790,5.0],[3,1,0,4,3,2,1,1,1,0,19000,9320,5.0],[3,0,3,2,1,1,1,1,1,1100,20900,14070,3.7],[3,1,0,2,3,1,1,1,3,3600,68400,32350,5.0],[3,2,2,4,3,2,0,1,1,0,19000,10080,4.6],[3,2,0,1,0,0,2,0,2,1800,34200,16680,4.4],[3,0,0,1,2,1,2,1,2,6400,57600,25930,4.4],[3,2,0,1,1,3,2,0,1,2200,19800,9240,4.1],[3,0,2,4,2,2,1,1,1,1500,13500,6870,4.7],[3,1,4,0,1,2,0,0,1,1800,33200,20210,4.3],[3,1,3,2,1,3,0,0,2,4400,39600,26010,5.0],[3,0,4,2,3,3,1,1,1,2400,21600,13300,4.5],[3,0,3,2,1,2,0,0,2,6600,37400,23880,4.3],[3,0,3,2,2,2,0,0,2,0,64000,43080,4.3],[3,0,4,2,0,0,0,1,4,0,216000,133040,4.4],[3,0,1,4,2,1,2,0,1,1600,30400,16340,5.0],[3,3,0,3,2,0,2,0,1,2800,25200,11160,4.7],[3,0,0,1,0,0,2,0,1,1800,16200,7640,4.7],[3,0,0,2,0,0,1,1,1,0,54000,24620,4.4],[3,1,0,2,2,1,1,1,1,0,32000,15460,5.0],[3,2,0,2,3,0,1,1,1,1000,18000,8540,4.3],[3,0,1,1,2,2,1,1,1,4800,27200,13620,4.0],[3,0,4,4,2,1,1,1,2,0,64000,41160,4.2],[3,0,0,0,3,2,0,1,2,4800,43200,19700,4.9],[3,0,0,2,3,2,0,0,2,0,48000,23440,5.0],[3,1,4,1,2,3,1,1,1,0,15000,9900,4.3],[3,0,3,2,0,0,1,1,2,0,108000,69760,4.1],[3,0,4,1,1,0,0,0,2,10500,59500,33930,5.0],[3,0,0,2,2,3,2,1,1,0,32000,15460,3.9],[3,0,1,0,2,0,1,1,1,4200,23800,11730,3.5],[3,1,0,2,0,2,1,1,1,0,18000,9040,4.4],[3,0,2,2,2,2,2,0,2,0,56000,28920,4.8],[3,1,3,0,3,1,0,1,1,2400,21600,13950,5.0],[3,1,0,1,2,1,1,1,1,0,32000,15460,5.0],[3,3,0,3,0,2,1,1,1,900,17100,8340,4.9],[3,0,2,2,0,1,1,1,2,0,108000,53560,4.9],[3,0,1,2,0,2,1,1,2,3600,32400,17540,4.6],[3,0,4,1,2,2,1,1,2,0,56000,35640,4.9],[3,0,2,1,2,2,1,1,2,5600,50400,24330,4.0],[4,0,0,1,3,0,0,0,1,3600,20400,8910,3.4],[4,3,4,4,0,0,0,0,1,8100,45900,25650,4.7],[4,1,0,4,0,1,1,1,1,13500,40500,14090,4.5],[4,0,4,4,3,2,0,0,1,2800,16200,9730,4.4],[4,0,3,1,2,2,0,1,1,3200,28800,18440,5.0],[4,0,3,2,0,2,0,1,2,10800,97200,59280,4.7],[4,0,3,1,1,2,2,1,1,8800,26200,14410,4.4],[4,0,1,2,1,0,2,0,2,10500,59500,28580,4.7],[4,0,2,3,3,3,2,0,1,3600,20400,9730,5.0],[4,0,4,3,1,1,0,0,1,4400,17600,10340,4.2],[4,0,2,4,2,3,0,1,2,9600,54400,25610,3.5],[4,0,0,2,1,1,1,1,4,8800,79200,36980,4.9],[4,2,3,1,1,1,1,1,3,26200,78800,43440,5.0],[4,0,4,4,0,0,0,0,1,5400,48600,28180,4.3],[4,0,3,3,0,0,0,0,1,2700,15300,9840,5.0],[4,2,2,4,2,3,2,0,1,1500,13500,6870,4.7],[4,0,0,4,2,2,1,1,3,11200,33800,13760,3.7],[4,0,3,4,3,2,0,0,2,9600,38400,23250,5.0],[4,2,3,1,0,1,2,0,2,16200,91800,54050,4.6],[4,3,2,1,2,2,0,0,1,2200,12800,6300,4.1],[4,3,1,1,0,0,1,1,2,16200,91800,43030,4.9],[4,1,3,1,2,3,1,1,2,4500,25500,16340,4.2],[4,3,3,4,2,2,0,0,1,3000,12000,7440,3.7],[4,0,3,0,2,2,2,1,3,9600,86400,55310,5.0],[4,1,4,2,2,1,0,0,3,9000,36000,21240,4.7],[4,3,4,2,3,2,1,1,1,4800,19200,11050,3.3],[4,3,3,1,2,0,1,1,1,2200,12800,8220,5.0],[4,1,4,3,0,0,0,0,2,16200,91800,51290,3.7],[4,1,4,1,2,2,2,1,1,8000,24000,13060,4.9],[4,0,4,1,3,2,1,1,2,3800,34200,21150,4.4],[4,2,3,3,2,2,1,1,1,3800,11200,6660,5.0],[4,1,0,4,0,2,0,0,3,24300,137700,54910,4.2],[4,0,0,2,2,1,0,1,1,2200,12800,5780,4.6],[4,0,1,1,2,0,0,0,1,2800,25200,12920,4.7],[4,0,4,2,2,1,2,0,2,5600,50400,30380,4.1],[4,2,1,3,1,2,0,0,1,7000,28000,12800,3.6],[4,0,3,4,3,1,0,0,1,3800,15200,9240,4.7],[4,2,4,3,2,3,1,1,1,4200,23800,13870,4.1],[4,2,3,2,3,2,2,0,1,6000,18000,10460,5.0],[4,2,2,2,1,0,2,1,2,8800,35200,16460,3.8],[4,0,3,0,3,1,1,1,1,4800,14200,8270,4.2],[4,2,0,0,2,1,0,0,1,2800,25200,11160,4.2],[4,0,0,3,2,0,1,1,3,19200,76800,31400,4.8],[4,0,4,1,1,0,2,0,1,5200,29800,17010,3.6],[4,0,3,1,2,3,2,0,1,3800,11200,6660,4.5],[4,3,2,1,2,2,1,1,3,12600,71400,33050,4.7],[4,0,0,1,3,2,0,0,2,7200,40800,17820,4.3],[4,0,0,3,2,3,0,0,1,4200,23800,10060,4.5],[4,2,3,4,1,3,1,1,1,4400,17600,10870,3.9],[4,1,4,2,1,2,1,1,1,7000,28000,15320,4.1],[4,2,2,2,0,3,1,1,1,3600,14400,6810,4.7],[4,3,2,4,0,0,2,0,1,8100,45900,20140,4.3],[4,0,0,0,0,0,0,0,1,4500,13500,5530,3.8],[4,0,2,0,2,1,0,1,1,4200,23800,11020,4.6],[4,0,4,1,3,3,1,1,3,10800,61200,36530,4.4],[4,1,4,1,3,2,0,0,2,7200,40800,24350,4.2],[4,1,1,2,2,1,1,1,1,4200,23800,11730,3.8],[4,1,1,1,0,1,1,1,2,5400,30600,16010,4.4],[4,0,0,2,1,2,0,0,1,7000,28000,10840,4.7],[4,2,4,1,1,3,0,0,2,14000,56000,30640,4.1],[4,0,1,1,2,0,2,1,4,11200,100800,51680,4.7],[4,1,3,2,0,2,0,1,2,16200,91800,54050,4.6],[4,0,0,2,0,1,2,0,1,2700,15300,6930,4.4],[4,0,4,1,1,0,1,1,2,7000,63000,37220,4.5],[4,3,2,3,2,1,2,1,2,9600,54400,25610,4.0],[4,3,3,1,2,0,2,0,2,11200,44800,26460,5.0],[4,2,2,1,2,2,0,0,4,22400,89600,39470,4.9],[4,3,3,1,1,0,0,1,1,5200,29800,17910,4.8],[4,0,0,1,2,3,1,1,1,7000,21000,7880,3.7],[4,0,3,4,2,2,1,1,3,19200,76800,46000,5.0],[4,1,4,0,2,2,0,0,1,4200,23800,13870,4.1],[4,0,4,4,2,3,0,0,1,2800,25200,15190,4.0],[4,1,2,4,2,2,2,0,1,2200,12800,6300,4.9],[4,0,3,4,0,0,1,1,1,8100,45900,27020,4.6],[4,0,4,1,2,0,0,0,2,14000,42000,22480,4.6],[4,1,0,1,2,2,0,0,2,14000,42000,15760,4.1],[4,0,1,2,2,0,1,1,1,4200,23800,11730,4.1],[4,1,4,2,1,2,1,1,4,21000,119000,67860,4.1],[4,0,1,1,3,2,0,1,1,2400,21600,11360,4.4],[4,3,3,3,0,3,0,1,1,5400,48600,29640,4.1],[4,0,3,2,0,2,1,1,2,3600,32400,21430,4.2],[4,3,3,4,2,3,1,1,1,6400,25600,15330,4.2],[4,2,1,4,2,1,2,0,2,11200,44800,21080,4.6],[4,1,3,3,2,2,0,0,2,7500,22500,13420,4.7],[4,2,3,4,3,2,2,0,2,7200,40800,25580,4.0],[4,0,1,3,2,0,0,1,3,9000,36000,18000,4.5],[4,1,2,3,0,1,0,0,1,8100,45900,20140,4.7],[4,1,1,1,3,0,0,0,2,5700,32300,16460,4.1],[4,2,4,4,2,0,1,1,2,6400,57600,35140,4.1],[4,3,4,3,3,0,2,0,1,3800,15200,8790,3.7],[4,0,4,0,3,1,0,0,2,7200,40800,24350,4.9],[4,1,0,0,1,0,0,0,2,17500,52500,18950,4.4],[4,0,0,3,2,1,2,0,1,4800,27200,11720,4.5],[4,0,4,1,2,2,0,0,1,3800,11200,6330,4.5],[4,3,0,3,1,0,2,0,2,11000,33000,13340,4.4],[4,3,3,1,2,2,2,0,1,3000,12000,7440,5.0],[4,0,3,4,0,1,1,1,1,5400,48600,29640,5.0],[4,0,3,4,2,3,0,0,2,12800,51200,30660,3.9],[4,0,4,4,0,2,1,1,1,1800,16200,10230,3.8],[4,0,3,1,3,1,0,1,2,5700,32300,20330,4.4],[4,2,3,3,3,2,1,1,1,4800,19200,11620,4.6],[4,0,0,2,2,3,0,0,1,1500,13500,6330,3.8],[4,0,0,4,3,2,0,1,1,2800,16200,7140,4.4],[4,0,4,3,2,1,0,0,1,6400,25600,14560,4.0],[4,0,0,4,2,2,2,0,2,3000,27000,12660,3.8],[4,1,2,1,2,0,0,1,1,8000,24000,10180,4.6],[4,0,2,0,2,3,2,1,1,4800,27200,12800,4.2]]};
+
+    const DATA = RAW_PAYLOAD.rows.map(r => ({
+      month: RAW_PAYLOAD.maps['주문월'][r[0]],
+      region: RAW_PAYLOAD.maps['권역'][r[1]],
+      channel: RAW_PAYLOAD.maps['판매채널'][r[2]],
+      marketing: RAW_PAYLOAD.maps['마케팅유입경로'][r[3]],
+      category: RAW_PAYLOAD.maps['카테고리'][r[4]],
+      age: RAW_PAYLOAD.maps['고객연령대'][r[5]],
+      tier: RAW_PAYLOAD.maps['회원등급'][r[6]],
+      buyType: RAW_PAYLOAD.maps['구매구분'][r[7]],
+      qty: r[8],
+      discount: r[9],
+      revenue: r[10],
+      profit: r[11],
+      rating: r[12]
+    }));
+
+    const state = {
+      months: new Set(),
+      channels: new Set(),
+      category: null,
+      age: null,
+      marketing: null
+    };
+
+    const PALETTE = ['#118dff', '#12239e', '#e66c37', '#6b007b', '#e044a7'];
+
+    function formatKoreanUnit(num) {
+      if (num >= 1000000) return (num / 1000000).toFixed(2) + '백만';
+      if (num >= 1000) return (num / 1000).toFixed(1) + '천';
+      return num.toLocaleString();
+    }
+
+    function toggleSetFilter(setObj, val) {
+      if (setObj.has(val)) setObj.delete(val);
+      else setObj.add(val);
+      renderAll();
+    }
+
+    function toggleSingleFilter(key, val) {
+      state[key] = (state[key] === val) ? null : val;
+      renderAll();
+    }
+
+    function resetFilters() {
+      state.months.clear();
+      state.channels.clear();
+      state.category = null;
+      state.age = null;
+      state.marketing = null;
+      renderAll();
+    }
+
+    function getFilteredData(excludeKey = null) {
+      return DATA.filter(d => {
+        if (excludeKey !== 'months' && state.months.size > 0 && !state.months.has(d.month)) return false;
+        if (excludeKey !== 'channels' && state.channels.size > 0 && !state.channels.has(d.channel)) return false;
+        if (excludeKey !== 'category' && state.category && d.category !== state.category) return false;
+        if (excludeKey !== 'age' && state.age && d.age !== state.age) return false;
+        if (excludeKey !== 'marketing' && state.marketing && d.marketing !== state.marketing) return false;
+        return true;
+      });
+    }
+
+    // Initialize Slicers
+    function initSlicers() {
+      const monthBox = document.getElementById('monthSlicer');
+      RAW_PAYLOAD.maps['주문월'].forEach(m => {
+        const btn = document.createElement('button');
+        btn.className = 'slicer-btn';
+        btn.textContent = '2026년 ' + m;
+        btn.dataset.val = m;
+        btn.onclick = () => toggleSetFilter(state.months, m);
+        monthBox.appendChild(btn);
+      });
+
+      const chBox = document.getElementById('channelSlicer');
+      RAW_PAYLOAD.maps['판매채널'].forEach(ch => {
+        const btn = document.createElement('button');
+        btn.className = 'slicer-btn';
+        btn.textContent = ch;
+        btn.dataset.val = ch;
+        btn.onclick = () => toggleSetFilter(state.channels, ch);
+        chBox.appendChild(btn);
+      });
+    }
+
+    function updateSlicerUI() {
+      document.querySelectorAll('#monthSlicer .slicer-btn').forEach(btn => {
+        btn.classList.toggle('active', state.months.has(btn.dataset.val));
+      });
+      document.querySelectorAll('#channelSlicer .slicer-btn').forEach(btn => {
+        btn.classList.toggle('active', state.channels.has(btn.dataset.val));
+      });
+
+      const statusEl = document.getElementById('filterStatus');
+      const tags = [];
+      if (state.months.size) tags.push('주문월: ' + [...state.months].join(', '));
+      if (state.channels.size) tags.push('채널: ' + [...state.channels].join(', '));
+      if (state.category) tags.push('카테고리: ' + state.category);
+      if (state.age) tags.push('연령대: ' + state.age);
+      if (state.marketing) tags.push('유입경로: ' + state.marketing);
+
+      if (tags.length === 0) {
+        statusEl.innerHTML = '<span>전체 데이터 표시 중 (차트 또는 상단 버튼 클릭 시 교차 필터링)</span>';
+      } else {
+        statusEl.innerHTML = tags.map(t => `<span class="active-tag">${t}</span>`).join('') +
+          `<button class="reset-btn" onclick="resetFilters()">필터 초기화</button>`;
+      }
+    }
+
+    // Chart Instances
+    let channelChart, categoryChart, monthChart, ageMarketingChart;
+
+    function initCharts() {
+      // 1. Channel Bar Chart
+      channelChart = new Chart(document.getElementById('channelChart'), {
+        type: 'bar',
+        data: { labels: [], datasets: [] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (elements.length > 0) {
+              const idx = elements[0].index;
+              const label = channelChart.data.labels[idx];
+              toggleSetFilter(state.channels, label);
+            }
+          },
+          plugins: {
+            legend: { position: 'top', align: 'start', labels: { boxWidth: 10, usePointStyle: true } },
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString()}원` } }
+          },
+          scales: {
+            y: { ticks: { callback: v => formatKoreanUnit(v) }, grid: { color: '#f3f2f1' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // 2. Category Donut Chart
+      categoryChart = new Chart(document.getElementById('categoryChart'), {
+        type: 'doughnut',
+        data: { labels: [], datasets: [] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '56%',
+          onClick: (_, elements) => {
+            if (elements.length > 0) {
+              const idx = elements[0].index;
+              const label = categoryChart.data.labels[idx];
+              toggleSingleFilter('category', label);
+            }
+          },
+          plugins: {
+            legend: { position: 'right', labels: { boxWidth: 10, usePointStyle: true, padding: 14 } },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                  const pct = total ? ((ctx.parsed / total) * 100).toFixed(1) : 0;
+                  return `${ctx.label}: ${formatKoreanUnit(ctx.parsed)}원 (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // 3. Monthly Line Chart
+      monthChart = new Chart(document.getElementById('monthChart'), {
+        type: 'line',
+        data: { labels: [], datasets: [] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (elements.length > 0) {
+              const idx = elements[0].index;
+              const label = monthChart.data.labels[idx];
+              toggleSetFilter(state.months, label);
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `실매출액: ${ctx.parsed.y.toLocaleString()}원` } }
+          },
+          scales: {
+            y: { ticks: { callback: v => formatKoreanUnit(v) }, grid: { color: '#f3f2f1' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // 4. Age x Marketing Stacked Bar Chart
+      ageMarketingChart = new Chart(document.getElementById('ageMarketingChart'), {
+        type: 'bar',
+        data: { labels: [], datasets: [] },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (elements.length > 0) {
+              const el = elements[0];
+              const ageLabel = ageMarketingChart.data.labels[el.index];
+              const mktLabel = ageMarketingChart.data.datasets[el.datasetIndex].label;
+              if (state.age === ageLabel && state.marketing === mktLabel) {
+                state.age = null;
+                state.marketing = null;
+              } else {
+                state.age = ageLabel;
+                state.marketing = mktLabel;
+              }
+              renderAll();
+            }
+          },
+          plugins: {
+            legend: { position: 'top', align: 'start', labels: { boxWidth: 9, usePointStyle: true, font: { size: 11 } } },
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.x.toLocaleString()}원` } }
+          },
+          scales: {
+            x: { stacked: true, ticks: { callback: v => formatKoreanUnit(v) }, grid: { color: '#f3f2f1' } },
+            y: { stacked: true, grid: { display: false }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      updateSlicerUI();
+      const filtered = getFilteredData();
+
+      // KPIs
+      const totalRev = filtered.reduce((s, d) => s + d.revenue, 0);
+      const totalProf = filtered.reduce((s, d) => s + d.profit, 0);
+      const totalDisc = filtered.reduce((s, d) => s + d.discount, 0);
+      const totalQty = filtered.reduce((s, d) => s + d.qty, 0);
+      const avgRating = filtered.length ? (filtered.reduce((s, d) => s + d.rating, 0) / filtered.length).toFixed(2) : '0.00';
+      const marginRate = totalRev ? ((totalProf / totalRev) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('kpiRevShort').textContent = formatKoreanUnit(totalRev);
+      document.getElementById('kpiRevExact').textContent = totalRev.toLocaleString() + '원';
+      document.getElementById('kpiRevPair').textContent = formatKoreanUnit(totalRev);
+      document.getElementById('kpiDiscSub').textContent = '할인액 ' + formatKoreanUnit(totalDisc) + '원';
+      document.getElementById('kpiProfPair').textContent = formatKoreanUnit(totalProf);
+      document.getElementById('kpiMarginSub').textContent = `영업이익률 ${marginRate}%`;
+      document.getElementById('kpiOrders').textContent = filtered.length.toLocaleString() + '건';
+      document.getElementById('kpiQtySub').textContent = `총 판매수량 ${totalQty.toLocaleString()}개`;
+      document.getElementById('kpiRating').textContent = avgRating + '점';
+
+      // 1. Channel Chart
+      const chData = getFilteredData('channels');
+      const channels = RAW_PAYLOAD.maps['판매채널'];
+      const chStats = channels.map(ch => {
+        const sub = chData.filter(d => d.channel === ch);
+        return {
+          ch,
+          rev: sub.reduce((s, d) => s + d.revenue, 0),
+          prof: sub.reduce((s, d) => s + d.profit, 0)
+        };
+      }).sort((a, b) => b.rev - a.rev);
+
+      channelChart.data.labels = chStats.map(x => x.ch);
+      channelChart.data.datasets = [
+        {
+          label: '실매출액(원)',
+          data: chStats.map(x => x.rev),
+          backgroundColor: chStats.map(x => state.channels.size === 0 || state.channels.has(x.ch) ? '#118dff' : '#c7e0f4')
+        },
+        {
+          label: '영업이익(원)',
+          data: chStats.map(x => x.prof),
+          backgroundColor: chStats.map(x => state.channels.size === 0 || state.channels.has(x.ch) ? '#12239e' : '#c8c6c4')
+        }
+      ];
+      channelChart.update();
+
+      // 2. Category Donut Chart
+      const catData = getFilteredData('category');
+      const categories = RAW_PAYLOAD.maps['카테고리'];
+      const catStats = categories.map((cat, i) => ({
+        cat,
+        rev: catData.filter(d => d.category === cat).reduce((s, d) => s + d.revenue, 0),
+        color: PALETTE[i % PALETTE.length]
+      })).sort((a, b) => b.rev - a.rev);
+
+      categoryChart.data.labels = catStats.map(x => x.cat);
+      categoryChart.data.datasets = [{
+        data: catStats.map(x => x.rev),
+        backgroundColor: catStats.map(x => !state.category || state.category === x.cat ? x.color : x.color + '44'),
+        borderWidth: 2
+      }];
+      categoryChart.update();
+
+      // 3. Monthly Line Chart
+      const mData = getFilteredData('months');
+      const months = RAW_PAYLOAD.maps['주문월'];
+      const mRevs = months.map(m => mData.filter(d => d.month === m).reduce((s, d) => s + d.revenue, 0));
+      monthChart.data.labels = months;
+      monthChart.data.datasets = [{
+        label: '실매출액',
+        data: mRevs,
+        borderColor: '#118dff',
+        backgroundColor: '#118dff',
+        borderWidth: 3,
+        pointRadius: months.map(m => state.months.has(m) ? 7 : 4),
+        pointBackgroundColor: months.map(m => state.months.has(m) ? '#d1434b' : '#118dff'),
+        tension: 0.15
+      }];
+      monthChart.update();
+
+      // 4. Age x Marketing Stacked Horizontal Bar
+      const ages = ['20대 초반(대학생)', '20대 후반(사회초년생)', '30대', '40대 이상'];
+      const mkts = RAW_PAYLOAD.maps['마케팅유입경로'];
+      ageMarketingChart.data.labels = ages;
+      ageMarketingChart.data.datasets = mkts.map((mk, i) => ({
+        label: mk,
+        data: ages.map(age => filtered.filter(d => d.age === age && d.marketing === mk).reduce((s, d) => s + d.revenue, 0)),
+        backgroundColor: PALETTE[i % PALETTE.length]
+      }));
+      ageMarketingChart.update();
+
+      // 5. Summary Table
+      const tbody = document.getElementById('summaryTableBody');
+      const tfoot = document.getElementById('summaryTableFoot');
+      tbody.innerHTML = '';
+      let sumQty = 0, sumRev = 0, sumProf = 0;
+
+      categories.forEach(cat => {
+        const sub = catData.filter(d => d.category === cat);
+        const q = sub.reduce((s, d) => s + d.qty, 0);
+        const r = sub.reduce((s, d) => s + d.revenue, 0);
+        const p = sub.reduce((s, d) => s + d.profit, 0);
+        sumQty += q; sumRev += r; sumProf += p;
+
+        const tr = document.createElement('tr');
+        if (state.category === cat) tr.className = 'selected-row';
+        tr.onclick = () => toggleSingleFilter('category', cat);
+        tr.innerHTML = `<td>${cat}</td><td>${q.toLocaleString()}</td><td>${r.toLocaleString()}</td><td>${p.toLocaleString()}</td>`;
+        tbody.appendChild(tr);
+      });
+
+      tfoot.innerHTML = `<tr><td>합계</td><td>${sumQty.toLocaleString()}</td><td>${sumRev.toLocaleString()}</td><td>${sumProf.toLocaleString()}</td></tr>`;
+    }
+
+    initSlicers();
+    initCharts();
+    renderAll();
+  </script>
+</body>
+</html>
